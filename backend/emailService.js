@@ -39,6 +39,7 @@ async function sendEmail({ to, toName, subject, htmlContent }) {
             "api-key": apiKey,
         },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000), // 10-second timeout prevents hung requests
     });
 
     if (!response.ok) {

@@ -66,7 +66,11 @@ function App() {
   const [showAuditLogs, setShowAuditLogs]           = useState(false);
   const [showNotificationsView, setShowNotificationsView] = useState(false);
   const [sessionMessage, setSessionMessage]         = useState("");
-  const [showLogin, setShowLogin]                   = useState(false);
+  // Show login form immediately when a password-reset link is opened (?token=... or /reset-password)
+  const [showLogin, setShowLogin] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has("token") || window.location.pathname.includes("reset-password");
+  });
 
   // Theme: "dark" | "light"
   const [theme, setTheme] = useState(getInitialTheme);

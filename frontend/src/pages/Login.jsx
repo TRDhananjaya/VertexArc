@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { loginUser, requestPasswordReset, resetPassword } from "../api";
 import { SunIcon, MoonIcon, ArrowLeftIcon, AlertCircleIcon, LockIcon, CheckIcon } from "../components/Icons";
 import { VertexArcEmblem } from "../components/VertexArcLogo";
 
 function Login({ onLogin, sessionMessage, onBack, theme, onToggleTheme }) {
-  // If the user arrives via the email reset link (?token=...), start directly in reset mode.
-  // Read the URL once at mount time using a state initializer — no useEffect needed.
+  // If the user arrives via the email reset link (?token=...), start directly in reset mode
   const [mode, setMode] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get("token") ? "reset" : "login";
@@ -20,16 +19,20 @@ function Login({ onLogin, sessionMessage, onBack, theme, onToggleTheme }) {
   // Forgot password & Reset password fields
   const [resetEmail, setResetEmail] = useState("");
   const [resetToken, setResetToken] = useState(() => {
-    // Pre-fill the token from the URL query param if present, then clean the URL
     const params = new URLSearchParams(window.location.search);
-    const tokenFromUrl = params.get("token") || "";
-    if (tokenFromUrl) {
-      window.history.replaceState({}, "", window.location.pathname);
-    }
-    return tokenFromUrl;
+    return params.get("token") || "";
   });
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+
+  // Clean sensitive reset token from the browser address bar once mounted
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("token")) {
+      const cleanPath = window.location.pathname === "/reset-password" ? "/" : window.location.pathname;
+      window.history.replaceState({}, "", cleanPath);
+    }
+  }, []);
 
   async function handleLoginSubmit(event) {
     event.preventDefault();

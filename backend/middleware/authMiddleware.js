@@ -39,6 +39,15 @@ async function authenticateToken(req, res, next) {
             return res.status(401).json({ message: "Account is unavailable" });
         }
 
+        // Session revocation: invalidate tokens issued before the user's last password change
+        if (user.password_changed_at) {
+            const userPwdEpoch = Math.floor(new Date(user.password_changed_at).getTime() / 1000);
+            const tokenEpoch = payload.pwdAt ?? payload.iat;
+            if (typeof tokenEpoch === "number" && tokenEpoch < userPwdEpoch) {
+                return res.status(401).json({ message: "Session expired due to password change. Please log in again." });
+            }
+        }
+
         // Attach the authenticated user to the request for downstream handlers
         req.user = user;
         next();

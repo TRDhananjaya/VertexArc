@@ -236,6 +236,57 @@ describe("Profile, Notifications, and Password Reset Features", () => {
       expect(mockClient.query).toHaveBeenCalledWith("BEGIN");
       expect(mockClient.query).toHaveBeenCalledWith("COMMIT");
       expect(mockClient.release).toHaveBeenCalled();
+      // Ensure all outstanding tokens for this user are invalidated
+      expect(mockClient.query).toHaveBeenCalledWith(
+        "UPDATE password_resets SET used = true WHERE user_id = $1 AND used = false",
+        [4]
+      );
+    });
+
+    test("Email delivery failure still returns generic response to prevent account enumeration", async () => {
+      process.env.PASSWORD_RESET_ENABLED = "true";
+      sendPasswordResetEmail.mockRejectedValueOnce(new Error("Brevo network timeout"));
+
+      pool.query
+        .mockResolvedValueOnce({
+          rows: [{ id: 4, name: "Dev Charlie", email: "dev1@vertexarc.com", is_active: true }]
+        })
+        .mockResolvedValueOnce({ rows: [] });
+
+      const response = await request(app)
+        .post("/api/auth/forgot-password")
+        .send({ email: "dev1@vertexarc.com" });
+
+      expect(response.status).toBe(200);
+      expect(response.body.message).toMatch(/if an account with that email exists/i);
+    });
+
+    test("Session revocation: JWT issued before password change is rejected", async () => {
+      // Token issued at epoch 1000
+      const oldToken = jwt.sign(
+        { userId: 4, pwdAt: 1000 },
+        process.env.JWT_SECRET || "test-secret-key-for-vertexarc-ci",
+        { expiresIn: "1h" }
+      );
+
+      // User changed password at epoch 2000
+      pool.query.mockResolvedValueOnce({
+        rows: [{
+          id: 4,
+          name: "Dev Charlie",
+          email: "dev1@vertexarc.com",
+          role: "DEVELOPER",
+          is_active: true,
+          password_changed_at: new Date(2000 * 1000)
+        }]
+      });
+
+      const response = await request(app)
+        .get("/api/auth/profile")
+        .set("Authorization", `Bearer ${oldToken}`);
+
+      expect(response.status).toBe(401);
+      expect(response.body.message).toMatch(/session expired due to password change/i);
     });
   });
 });

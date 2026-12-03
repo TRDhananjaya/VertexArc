@@ -22,11 +22,13 @@ async function initDb() {
           CHECK (role IN ('ADMIN', 'PROJECT_MANAGER', 'DEVELOPER')),
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
         avatar_url TEXT,
+        password_changed_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
 
       ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
 
       -- 2. Projects
       CREATE TABLE IF NOT EXISTS projects (

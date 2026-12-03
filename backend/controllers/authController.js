@@ -106,9 +106,14 @@ async function login(req, res) {
             return res.status(500).json({ message: "Authentication is not configured" });
         }
 
-        // Sign a short-lived token with only the user ID in the payload
+        // Sign a short-lived token with user ID and password-changed timestamp.
+        // pwdAt allows authMiddleware to revoke sessions issued before password updates.
+        const pwdAt = user.password_changed_at
+            ? Math.floor(new Date(user.password_changed_at).getTime() / 1000)
+            : 0;
+
         const token = jwt.sign(
-            { userId: user.id },
+            { userId: user.id, pwdAt },
             process.env.JWT_SECRET,
             { expiresIn: process.env.JWT_EXPIRES_IN || "1h" }
         );
@@ -219,6 +224,7 @@ async function updateProfile(req, res) {
             const newHash = await bcrypt.hash(newPassword, 12);
             fields.push(`password_hash = $${paramIndex++}`);
             values.push(newHash);
+            fields.push("password_changed_at = NOW()");
         }
 
         if (fields.length === 0) {
@@ -288,13 +294,19 @@ async function forgotPassword(req, res) {
             [user.id, tokenHash, expiresAt]
         );
 
-        // Deliver the plain-text token privately via email — never in the HTTP response
-        await sendPasswordResetEmail({
-            to:        user.email,
-            name:      user.name,
-            token:     resetToken,
-            expiryMin,
-        });
+        // Deliver the plain-text token privately via email — never in the HTTP response.
+        // If email delivery fails we log it internally but still return the generic message
+        // so callers cannot tell whether an account exists (prevents account enumeration).
+        try {
+            await sendPasswordResetEmail({
+                to:        user.email,
+                name:      user.name,
+                token:     resetToken,
+                expiryMin,
+            });
+        } catch (emailErr) {
+            console.error("Password reset email delivery failed:", emailErr.message);
+        }
 
         return res.json(genericResponse);
     } catch (error) {
@@ -357,15 +369,17 @@ async function resetPassword(req, res) {
 
         const newHash = await bcrypt.hash(newPassword, 12);
 
-        // Update password and consume the reset token atomically in the same transaction
+        // Update password and bump password_changed_at so existing JWTs are revoked
         await client.query(
-            "UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2",
+            "UPDATE users SET password_hash = $1, password_changed_at = NOW(), updated_at = NOW() WHERE id = $2",
             [newHash, resetRecord.user_id]
         );
 
+        // Consume ALL outstanding reset tokens for this user — not just the submitted one.
+        // This prevents parallel tokens from remaining usable after a successful reset.
         await client.query(
-            "UPDATE password_resets SET used = true WHERE id = $1",
-            [resetRecord.id]
+            "UPDATE password_resets SET used = true WHERE user_id = $1 AND used = false",
+            [resetRecord.user_id]
         );
 
         await client.query("COMMIT");

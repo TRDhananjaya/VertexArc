@@ -5,7 +5,7 @@ const pool = require("../db");
 // Returns the full row including password_hash (needed for bcrypt comparison).
 async function findUserByEmail(email) {
     const result = await pool.query(
-        `SELECT id, name, email, password_hash, role, is_active, avatar_url
+        `SELECT id, name, email, password_hash, role, is_active, avatar_url, password_changed_at
          FROM users
          WHERE email = $1`,
         [email]
@@ -17,7 +17,7 @@ async function findUserByEmail(email) {
 // Find a user by ID — used by authenticateToken to validate the token's userId.
 async function findUserById(id) {
     const result = await pool.query(
-        `SELECT id, name, email, role, is_active, avatar_url
+        `SELECT id, name, email, role, is_active, avatar_url, password_changed_at
          FROM users
          WHERE id = $1`,
         [id]
