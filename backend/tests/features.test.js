@@ -14,6 +14,13 @@ jest.mock("../emailService", () => ({
   sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
 }));
 
+// Isolate feature tests from request rate limiting
+jest.mock("../middleware/rateLimitMiddleware", () => ({
+  loginLimiter: (req, res, next) => next(),
+  registerLimiter: (req, res, next) => next(),
+  passwordResetLimiter: (req, res, next) => next()
+}));
+
 const pool = require("../db");
 const { sendPasswordResetEmail } = require("../emailService");
 const app = require("../app");
@@ -23,8 +30,13 @@ describe("Profile, Notifications, and Password Reset Features", () => {
     expiresIn: "1h"
   });
 
+
+  // Reset mocks so one test cannot affect another
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+
+    // Restore successful email delivery as the default
+    sendPasswordResetEmail.mockResolvedValue(undefined);
   });
 
   describe("1. User Profile & Password Change", () => {
@@ -145,10 +157,6 @@ describe("Profile, Notifications, and Password Reset Features", () => {
       }
     });
 
-    beforeEach(() => {
-      jest.clearAllMocks();
-    });
-
     test("Password recovery endpoints are disabled (503) until email delivery is configured", async () => {
       delete process.env.PASSWORD_RESET_ENABLED;
 
@@ -259,6 +267,8 @@ describe("Profile, Notifications, and Password Reset Features", () => {
 
       expect(response.status).toBe(200);
       expect(response.body.message).toMatch(/if an account with that email exists/i);
+      expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1);
+      expect(response.body.resetToken).toBeUndefined();
     });
 
     test("Session revocation: JWT issued before password change is rejected", async () => {
