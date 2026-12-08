@@ -1,7 +1,12 @@
 services:
   db:
-    image: postgres:17-bookworm
+    image: postgres:18-bookworm
     restart: unless-stopped
+
+    # Resource limits
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 150
 
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?required}
@@ -9,7 +14,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
 
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres18-data:/var/lib/postgresql
 
     networks:
       - database-network
@@ -28,6 +33,23 @@ services:
 
     image: vertexarc-backend:1.0
     restart: unless-stopped
+
+    # Security hardening
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+
+    # Resource limits
+    cpus: 1.0
+    mem_limit: 256m
+    pids_limit: 100
 
     env_file:
       - ./backend/.env
@@ -72,8 +94,25 @@ services:
     image: vertexarc-frontend:1.0
     restart: unless-stopped
 
+    # Security hardening
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+
+    # Resource limits
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 50
+
     ports:
-      - "127.0.0.1:8081:80"
+      - "127.0.0.1:8081:8080"
 
     depends_on:
       backend:
@@ -83,7 +122,7 @@ services:
       - application-network
 
 volumes:
-  postgres-data:
+  postgres18-data:
 
 networks:
   application-network:
