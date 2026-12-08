@@ -45,5 +45,9 @@ app.get("/", (req, res) => {
     res.json({ message: "VertexArc API is running" });
 });
 
+// Trust the single Nginx reverse proxy in Docker
+if (process.env.TRUST_PROXY === "1") {
+    app.set("trust proxy", 1);
+}
 
 module.exports = app;
