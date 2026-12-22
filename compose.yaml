@@ -1,6 +1,19 @@
 services:
   db:
-    image: postgres:18-bookworm
+    user: "999:999"
+    read_only: true
+    cap_drop:
+      - ALL
+    build:
+      context: ./database
+
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m,uid=999,gid=999,mode=3775
+    
+    image: vertexarc-postgres:1.0
     restart: unless-stopped
 
     # Resource limits
@@ -60,8 +73,8 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB}
-      DB_USER: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_USER: ${APP_DB_USER:?APP_DB_USER is required}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
       FRONTEND_URL: http://localhost:8081
       CORS_ORIGIN: http://localhost:8081
       TRUST_PROXY: "1"
