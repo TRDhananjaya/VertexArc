@@ -1,3 +1,4 @@
+
 name: VertexArc CI
 
 on:
@@ -69,7 +70,6 @@ jobs:
         env:
           VITE_API_URL: /
 
-
   secret-scan:
     name: Secret Scanning
     runs-on: ubuntu-latest
@@ -106,3 +106,24 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm audit --audit-level=high
         working-directory: frontend
+
+  sast-scan:
+    name: Source Code Security Scanning
+    runs-on: ubuntu-latest
+
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep SAST
+        run: |
+          semgrep scan \
+            --config p/javascript \
+            --config p/typescript \
+            --config p/owasp-top-ten \
+            --metrics=off \
+            --error \
+            backend frontend/src
