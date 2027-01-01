@@ -127,3 +127,27 @@ jobs:
             --metrics=off \
             --error \
             backend frontend/src
+
+  docker-build:
+    name: Docker Image Building
+    runs-on: ubuntu-latest
+
+    needs:
+      - backend
+      - frontend
+      - secret-scan
+      - dependency-scan
+      - sast-scan
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t vertexarc-backend:ci ./backend
+
+      - name: Build frontend image
+        run: docker build --build-arg VITE_API_URL=/ -t vertexarc-frontend:ci ./frontend
+
+      - name: Build PostgreSQL image
+        run: docker build -t vertexarc-postgres:ci ./database
