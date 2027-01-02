@@ -181,3 +181,20 @@ jobs:
           vuln-type: os,library
           ignore-unfixed: false
           exit-code: '0'
+
+      - name: Enforce container security gate
+        run: |
+          failed=0
+
+          for image in vertexarc-backend:ci vertexarc-frontend:ci vertexarc-postgres:ci; do
+            echo "Checking $image"
+
+            trivy image \
+              --scanners vuln \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              "$image" || failed=1
+          done
+
+          exit "$failed"
