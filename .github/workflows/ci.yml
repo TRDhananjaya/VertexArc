@@ -129,7 +129,7 @@ jobs:
             backend frontend/src
 
   docker-build:
-    name: Docker Image Building
+    name: Docker Image Building and Security Scanning
     runs-on: ubuntu-latest
 
     needs:
@@ -151,3 +151,33 @@ jobs:
 
       - name: Build PostgreSQL image
         run: docker build -t vertexarc-postgres:ci ./database
+
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: vertexarc-backend:ci
+          format: table
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: false
+          exit-code: '0'
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: vertexarc-frontend:ci
+          format: table
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: false
+          exit-code: '0'
+
+      - name: Scan PostgreSQL image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: vertexarc-postgres:ci
+          format: table
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+          ignore-unfixed: false
+          exit-code: '0'
