@@ -132,6 +132,10 @@ jobs:
     name: Docker Image Building and Security Scanning
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: read
+      packages: write
+
     needs:
       - backend
       - frontend
@@ -198,3 +202,26 @@ jobs:
           done
 
           exit "$failed"
+
+          
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+
+
+      - name: Publish Docker images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+
+          for service in backend frontend postgres; do
+            IMAGE="ghcr.io/$OWNER/vertexarc-$service"
+
+            docker tag "vertexarc-$service:ci" "$IMAGE:$GITHUB_SHA"
+            docker tag "vertexarc-$service:ci" "$IMAGE:latest"
+
+            docker push "$IMAGE:$GITHUB_SHA"
+            docker push "$IMAGE:latest"
+          done          
